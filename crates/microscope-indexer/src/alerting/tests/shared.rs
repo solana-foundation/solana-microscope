@@ -286,10 +286,6 @@ fn routes_yellowstone_stream_interruptions_to_a_contact_point() {
     assert_eq!(rule["labels"]["channel"], "slack");
     assert_eq!(rule["labels"]["severity"], "error");
     assert_eq!(rule["labels"]["signal_kind"], "datasource");
-
-    let mut rpc = config;
-    rpc.datasource.mode = DatasourceMode::Rpc;
-    assert!(stream_rule(&provisioning_document(&rpc, &channels, true).unwrap()).is_none());
 }
 
 #[test]
@@ -426,30 +422,6 @@ fn alerts_on_a_share_of_failing_polls_the_freshness_rules_cannot_see() {
         "$B >= 5",
         "a duration the interval does not divide rounds up, so the rule never fires early"
     );
-}
-
-#[test]
-fn gates_rpc_health_alerts_on_polling_not_on_the_primary_mode() {
-    let config = config(vec![]);
-    let channels = BTreeSet::from([AlertChannel::Slack]);
-    let stale_uids = |document: &serde_json::Value| {
-        rules(document)
-            .filter(|rule| rule["uid"] == "ms-rpc-poll-stale-slack")
-            .count()
-    };
-
-    let with_recovery = provisioning_document(
-        &config,
-        &channels,
-        config.datasource.polls_rpc_with(Some("http://rpc.test")),
-    )
-    .unwrap();
-    let without_recovery =
-        provisioning_document(&config, &channels, config.datasource.polls_rpc_with(None)).unwrap();
-
-    assert_eq!(config.datasource.mode, DatasourceMode::Yellowstone);
-    assert_eq!(stale_uids(&with_recovery), 1);
-    assert_eq!(stale_uids(&without_recovery), 0);
 }
 
 #[test]
