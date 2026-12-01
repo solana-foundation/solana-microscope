@@ -50,7 +50,7 @@ RUN cargo chef cook --release --recipe-path recipe.json -p microscope-indexer
 COPY . .
 RUN cargo build --release -p microscope-indexer
 
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 LABEL org.opencontainers.image.title="Solana Microscope" \
       org.opencontainers.image.description="Self-hosted monitoring and alerting for Solana programs" \
       org.opencontainers.image.source="https://github.com/solana-foundation/solana-microscope" \
