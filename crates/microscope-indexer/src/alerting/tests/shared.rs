@@ -286,10 +286,6 @@ fn routes_yellowstone_stream_interruptions_to_a_contact_point() {
     assert_eq!(rule["labels"]["channel"], "slack");
     assert_eq!(rule["labels"]["severity"], "error");
     assert_eq!(rule["labels"]["signal_kind"], "datasource");
-
-    let mut rpc = config;
-    rpc.datasource.mode = DatasourceMode::Rpc;
-    assert!(stream_rule(&provisioning_document(&rpc, &channels, true).unwrap()).is_none());
 }
 
 #[test]

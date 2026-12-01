@@ -30,7 +30,6 @@ fn decodes_and_normalizes_a_v4_proposal_activation() {
         .expect("v4 proposal activation decodes");
     assert_eq!(actions(&decoded), &["proposal_activated"]);
     assert_eq!(state_address(&decoded), Some(multisig));
-    assert_ne!(state_address(&decoded), Some(unrelated_vault));
 }
 
 #[test]

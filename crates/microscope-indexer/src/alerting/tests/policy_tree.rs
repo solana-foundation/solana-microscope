@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::alerting::{
-    contact_point_uids, provisioning_document, rule_uids, RPC_HEALTH_EVALUATION_INTERVAL_SECONDS,
+    contact_point_uids, provisioning_document, RPC_HEALTH_EVALUATION_INTERVAL_SECONDS,
 };
 use crate::config::{AlertChannel, AlertKind, Config};
 use crate::test_support::alert;
@@ -150,8 +150,6 @@ fn own_policy_tree_changes_nothing_but_the_routing() {
     let opted_in = without_routing(&own_policy_tree(alerts_on_every_channel()));
 
     assert_eq!(default, opted_in);
-    assert_eq!(rule_uids(&default), rule_uids(&opted_in));
-    assert_eq!(contact_point_uids(&default), contact_point_uids(&opted_in));
 }
 
 #[test]

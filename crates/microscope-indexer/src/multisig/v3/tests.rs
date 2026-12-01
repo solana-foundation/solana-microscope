@@ -28,5 +28,4 @@ fn decodes_and_normalizes_a_v3_approval() {
         .expect("v3 approval decodes");
     assert_eq!(actions(&decoded), &["proposal_approved"]);
     assert_eq!(state_address(&decoded), multisig);
-    assert_ne!(state_address(&decoded), unrelated_vault);
 }

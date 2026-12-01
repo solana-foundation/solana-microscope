@@ -191,7 +191,8 @@ fn rejects_multisig_alert_without_multisig_config() {
         .alert_rules
         .push(alert(AlertKind::Multisig, "proposal_created"));
 
-    assert!(config.validate(Path::new("microscope.toml")).is_err());
+    let error = config.validate(Path::new("microscope.toml")).unwrap_err();
+    assert!(error.to_string().contains("no [multisig] section"));
 }
 
 #[test]
