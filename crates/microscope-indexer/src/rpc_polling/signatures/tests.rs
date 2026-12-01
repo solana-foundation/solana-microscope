@@ -1,4 +1,11 @@
-use super::{append_signature_page, min_context_slot, AddressCursor, REPLICA_SKEW_SLOTS};
+use solana_client::{
+    nonblocking::rpc_client::RpcClient, rpc_client::Mocks, rpc_request::RpcRequest,
+};
+use solana_pubkey::Pubkey;
+
+use super::{
+    append_signature_page, discover_signatures, min_context_slot, AddressCursor, REPLICA_SKEW_SLOTS,
+};
 use crate::test_support::signature;
 
 #[test]
@@ -77,23 +84,35 @@ fn rejects_a_page_holding_an_unparsable_signature() {
     assert!(error.to_string().contains("not-a-signature"), "{error}");
 }
 
-#[test]
-fn recovers_a_signature_exposed_after_its_slot_was_scanned() {
-    let late = signature(7);
-    let cursor = AddressCursor { scanned_slot: 100 };
-    let mut signatures = Vec::new();
-    let mut newest_slot = None;
+#[tokio::test]
+async fn rediscovers_signatures_the_replay_window_reaches_below_the_cursor() {
+    let in_window = signature(1);
+    let page = serde_json::json!([
+        { "signature": in_window.to_string(), "slot": 900 },
+        { "signature": signature(0).to_string(), "slot": 600 },
+    ]);
+    let rpc_client = RpcClient::new_mock_with_mocks(
+        "succeeds".to_string(),
+        Mocks::from([(RpcRequest::GetSignaturesForAddress, page)]),
+    );
 
-    append_signature_page(
-        [(95, late.to_string())]
-            .iter()
-            .map(|(slot, encoded)| (*slot, encoded.as_str())),
-        cursor.scanned_slot.saturating_sub(300),
-        &mut signatures,
-        &mut newest_slot,
+    let batch = discover_signatures(
+        &rpc_client,
+        Pubkey::new_unique(),
+        &AddressCursor {
+            scanned_slot: 1_000,
+        },
+        1_000,
+        300,
     )
+    .await
     .unwrap();
 
-    assert_eq!(signatures.len(), 1);
-    assert_eq!(signatures[0].signature, late);
+    let found: Vec<_> = batch
+        .signatures
+        .iter()
+        .map(|found| found.signature)
+        .collect();
+    assert_eq!(found, vec![in_window]);
+    assert!(batch.reached_replay_floor);
 }

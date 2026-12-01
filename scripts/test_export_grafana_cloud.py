@@ -65,8 +65,8 @@ def health_route(channel, receiver):
         "receiver": receiver,
         "object_matchers": [["channel", "=", channel], ["signal_kind", "=", "datasource"]],
         "group_by": ["deployment", "signal_kind"],
-        "group_wait": "60s",
-        "group_interval": "5m",
+        "group_wait": "30s",
+        "group_interval": "1m",
         "repeat_interval": "4h",
         "continue": False,
     }

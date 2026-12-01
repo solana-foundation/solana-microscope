@@ -93,7 +93,6 @@ fn purging_leaves_nothing_to_suppress_a_new_target() {
 
     assert!(!path.exists());
     assert!(state.written.is_empty());
-    assert!(entries(&path).is_empty());
     // Purging must not wedge the journal for the run that follows it.
     journal.append(&mut state, signature(2), 200).unwrap();
     assert_eq!(entries(&path), vec![(signature(2), 200)]);

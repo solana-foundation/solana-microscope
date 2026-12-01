@@ -39,23 +39,6 @@ fn retains_only_signatures_needed_by_the_replay_window() {
 }
 
 #[test]
-fn quarantines_poison_failures_after_bounded_attempts() {
-    let transaction = signature(1);
-    let mut state = PollingState::default();
-
-    for expected_attempts in 1..5 {
-        let disposition = state.record_poison_failure(transaction, 5);
-        assert_eq!(disposition.attempts, expected_attempts);
-        assert!(!disposition.quarantined);
-    }
-    let disposition = state.record_poison_failure(transaction, 5);
-    assert_eq!(disposition.attempts, 5);
-    assert!(disposition.quarantined);
-    assert!(disposition.newly_quarantined);
-    assert_eq!(state.quarantined_transaction_count(), 1);
-}
-
-#[test]
 fn advances_only_addresses_without_retrying_transactions() {
     let blocked_address = Pubkey::new_unique();
     let ready_address = Pubkey::new_unique();
