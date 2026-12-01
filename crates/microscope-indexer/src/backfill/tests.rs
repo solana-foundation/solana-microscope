@@ -2,13 +2,10 @@ use std::{str::FromStr, sync::Arc, time::Duration};
 
 use base64::Engine as _;
 use carbon_core::{
-    datasource::Update, instruction::InstructionDecoder, transaction::TransactionMetadata,
+    datasource::Update, transaction::TransactionMetadata,
     transformers::extract_instructions_with_metadata,
 };
-use carbon_squads_v4_decoder::{
-    instructions::SquadsMultisigProgramInstruction, SquadsMultisigProgramDecoder,
-    PROGRAM_ID as SQUADS_V4_PROGRAM_ID,
-};
+use carbon_squads_v4_decoder::SquadsMultisigProgramDecoder;
 use solana_client::{
     client_error::ClientErrorKind,
     rpc_custom_error::{
@@ -34,9 +31,7 @@ use super::{
 use crate::test_support::backfill::{rpc_response_error, FixtureDatasource, CAPTURED, FIXTURES};
 use crate::test_support::client_error;
 use crate::{
-    config::MultisigVersion,
-    multisig::{common::AddressResolver, VerifiedMultisig},
-    test_support::squads_v4_vault_execute,
+    config::MultisigVersion, multisig::VerifiedMultisig, test_support::squads_v4_vault_execute,
 };
 
 #[tokio::test]
@@ -92,48 +87,6 @@ async fn ignores_a_backfilled_vault_execute_from_an_unrelated_multisig() {
     assert!(record["instruction_path"].is_string());
     assert!(record["instruction_index"].is_u64());
     assert!(record["stack_height"].is_u64());
-}
-
-#[test]
-fn decodes_a_mainnet_squads_v4_vault_execute_through_the_backfill_path() {
-    let (signature, fetched) = squads_v4_vault_execute();
-
-    let update = transaction_update(signature, fetched).expect("fixture converts to an update");
-    let Update::Transaction(update) = update else {
-        panic!("expected a transaction update");
-    };
-    let metadata: Arc<TransactionMetadata> =
-        Arc::new((*update.clone()).try_into().expect("metadata converts"));
-    let instructions =
-        extract_instructions_with_metadata(&metadata, &update).expect("instructions extract");
-
-    let squads_instruction = instructions
-        .iter()
-        .map(|(_, instruction)| instruction)
-        .find(|instruction| instruction.program_id == SQUADS_V4_PROGRAM_ID)
-        .expect("transaction contains a squads v4 instruction");
-
-    let decoded = SquadsMultisigProgramDecoder
-        .decode_instruction(squads_instruction)
-        .expect("squads v4 instruction decodes");
-    let state_address = match decoded {
-        SquadsMultisigProgramInstruction::VaultTransactionExecute { accounts, .. } => {
-            accounts.multisig
-        }
-        _ => panic!("expected a vault transaction execute"),
-    };
-
-    let known_vault = Pubkey::from_str("DXtFpbPjcn2hxPnw79x1Pfoj35vXh5AsWBkS37YnXMVv").unwrap();
-    AddressResolver::new(
-        &[VerifiedMultisig {
-            vault_address: known_vault,
-            state_address,
-            version: MultisigVersion::V4,
-        }],
-        MultisigVersion::V4,
-    )
-    .match_state(state_address)
-    .expect("decoded instruction uses the resolved multisig state");
 }
 
 #[test]

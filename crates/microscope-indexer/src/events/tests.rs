@@ -1,8 +1,8 @@
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-use microscope_programs::p0::{CpiEvent, Decoder as FirstProgram, PROGRAM_ID};
+use microscope_programs::p0::{Decoder as FirstProgram, PROGRAM_ID};
 use solana_pubkey::Pubkey;
 
-use super::{decode_logs, to_log_data, EventSource};
+use super::{decode_logs, EventSource};
 use crate::test_support::events::{
     child_instruction, metadata, metadata_at_path, subscription_created_payload,
     subscription_created_payload_at, EVENT_CPI_PREFIX,
@@ -135,6 +135,11 @@ fn decodes_events_from_event_self_cpi_children() {
     assert_eq!(decoded.events.len(), 1);
     assert_eq!(decoded.events[0].name, "subscription_created_event");
     assert_eq!(decoded.events[0].source, EventSource::Cpi);
+    assert_eq!(decoded.events[0].data["created_ts"], 1_700_000_000_i64);
+    assert_eq!(
+        decoded.events[0].data["subscriber"],
+        Pubkey::new_from_array([2; 32]).to_string()
+    );
 }
 
 #[test]
@@ -148,25 +153,4 @@ fn ignores_children_that_are_not_events() {
 
     assert!(decoded.events.is_empty());
     assert_eq!(decoded.rejected, 0);
-}
-
-#[test]
-fn decodes_generated_event_from_cpi_instruction_data() {
-    let instruction_data = [
-        EVENT_CPI_PREFIX.as_slice(),
-        subscription_created_payload().as_slice(),
-    ]
-    .concat();
-
-    let event = CpiEvent::decode(&instruction_data).expect("generated event decodes");
-    let event = to_log_data(serde_json::to_value(&event), EventSource::Cpi)
-        .expect("generated event serializes");
-
-    assert_eq!(event.name, "subscription_created_event");
-    assert_eq!(event.source, EventSource::Cpi);
-    assert_eq!(event.data["created_ts"], 1_700_000_000_i64);
-    assert_eq!(
-        event.data["subscriber"],
-        Pubkey::new_from_array([2; 32]).to_string()
-    );
 }

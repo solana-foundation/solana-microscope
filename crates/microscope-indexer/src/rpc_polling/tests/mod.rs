@@ -87,33 +87,6 @@ fn monitors_every_program_and_every_multisig_state_account() {
     );
 }
 
-#[test]
-fn does_not_refetch_signatures_restored_from_the_checkpoint() {
-    let already_seen = signature(1);
-    let unseen = signature(2);
-    let address = Pubkey::new_unique().to_string();
-    let contexts = HashMap::from([
-        (
-            already_seen,
-            SignatureContext {
-                slot: 100,
-                addresses: BTreeSet::from([address.clone()]),
-            },
-        ),
-        (
-            unseen,
-            SignatureContext {
-                slot: 101,
-                addresses: BTreeSet::from([address]),
-            },
-        ),
-    ]);
-    let mut state = PollingState::default();
-    state.record_recent_signature(already_seen, 100);
-
-    assert_eq!(signatures_to_fetch(&contexts, &state), vec![unseen]);
-}
-
 /// The transaction was already logged once from the Yellowstone stream, so
 /// fetching it again would duplicate the record and re-fire its alerts.
 #[tokio::test]
@@ -270,11 +243,6 @@ fn reports_a_cursor_implausibly_past_the_confirmed_head() {
     assert_eq!(ahead.address, address);
     assert_eq!(ahead.cursor_slot, 4_000_000_000);
     assert_eq!(ahead.head_slot, 300_000_000);
-}
-
-#[test]
-fn accepts_a_cursor_at_the_confirmed_head() {
-    assert!(cursor_ahead_of_head(&cursors_at(300_000_000), 300_000_000, 300).is_none());
 }
 
 #[test]

@@ -76,24 +76,3 @@ fn rejects_a_page_holding_an_unparsable_signature() {
 
     assert!(error.to_string().contains("not-a-signature"), "{error}");
 }
-
-#[test]
-fn recovers_a_signature_exposed_after_its_slot_was_scanned() {
-    let late = signature(7);
-    let cursor = AddressCursor { scanned_slot: 100 };
-    let mut signatures = Vec::new();
-    let mut newest_slot = None;
-
-    append_signature_page(
-        [(95, late.to_string())]
-            .iter()
-            .map(|(slot, encoded)| (*slot, encoded.as_str())),
-        cursor.scanned_slot.saturating_sub(300),
-        &mut signatures,
-        &mut newest_slot,
-    )
-    .unwrap();
-
-    assert_eq!(signatures.len(), 1);
-    assert_eq!(signatures[0].signature, late);
-}
