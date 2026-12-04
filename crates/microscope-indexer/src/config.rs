@@ -359,10 +359,6 @@ pub struct AlertingConfig {
     /// evaluation does not. A rule pends only while its condition holds, so
     /// log-backed rules cap this at half their window.
     pub health_pending_period_seconds: u64,
-    /// Multisig proposals are approved over hours, so a misconfigured vault has
-    /// to stay alerting long enough to be noticed rather than resolving between
-    /// instructions.
-    pub multisig_unmatched_window_seconds: u64,
     pub health_slack_mention: Option<SlackMention>,
     /// Opt-in, because Grafana Cloud's notification-policy tree belongs to the whole org.
     pub own_policy_tree: bool,
@@ -376,7 +372,6 @@ impl Default for AlertingConfig {
             explorer_transaction_url: "https://explorer.solana.com/tx/{signature}".to_string(),
             rpc_poll_sustained_failure_seconds: 45,
             health_pending_period_seconds: 300,
-            multisig_unmatched_window_seconds: 3600,
             health_slack_mention: None,
             own_policy_tree: false,
         }
@@ -687,9 +682,6 @@ impl Config {
         }
         if self.alerting.health_pending_period_seconds == 0 {
             bail!("alerting.health_pending_period_seconds must be greater than zero");
-        }
-        if self.alerting.multisig_unmatched_window_seconds == 0 {
-            bail!("alerting.multisig_unmatched_window_seconds must be greater than zero");
         }
         if self.alerting.health_slack_mention.is_some()
             && !self

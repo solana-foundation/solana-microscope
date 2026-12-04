@@ -151,7 +151,6 @@ alerting = {
   # Health-alert timings. Omit any of them to take the indexer's default.
   rpc_poll_sustained_failure_seconds = 45
   health_pending_period_seconds      = 300
-  multisig_unmatched_window_seconds  = 3600
   # Tag the whole channel on health alerts sent to Slack.
   health_slack_mention = "@here"
   # Slack and Telegram get one message for the health alerts of one outage.

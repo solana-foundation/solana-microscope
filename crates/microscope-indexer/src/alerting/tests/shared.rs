@@ -75,39 +75,6 @@ fn alerts_on_yellowstone_gaps_only_while_nothing_replays_them() {
     assert_eq!(gap["labels"]["channel"], "slack");
 }
 
-/// An idle vault and a vault whose state address or version is wrong both
-/// leave the multisig panels empty, so the unmatched counter is the only
-/// signal that separates them.
-#[test]
-fn alerts_when_squads_activity_matches_another_multisig() {
-    let config = config(vec![]);
-    let channels = BTreeSet::from([AlertChannel::Slack]);
-
-    let document = provisioning_document(&config, &channels, false).unwrap();
-    let rule = health_rule(&document, "ms-multisig-unmatched-slack").unwrap();
-
-    assert_eq!(
-        rule["data"][0]["model"]["expr"],
-        "max(increase(microscope_multisig_unmatched_state_total[3600s]))"
-    );
-    assert_eq!(rule["data"][2]["model"]["expression"], "$B > 0");
-    assert_eq!(rule["labels"]["severity"], "error");
-    assert_eq!(rule["labels"]["signal_name"], "multisig_unmatched_state");
-}
-
-/// Without a configured vault the counter can never move, so the rule would
-/// only ever be a permanently silent entry in the rule list.
-#[test]
-fn leaves_the_multisig_rule_out_without_a_configured_vault() {
-    let mut config = config(vec![]);
-    config.multisigs.clear();
-    let channels = BTreeSet::from([AlertChannel::Slack]);
-
-    let document = provisioning_document(&config, &channels, false).unwrap();
-
-    assert!(health_rule(&document, "ms-multisig-unmatched-slack").is_none());
-}
-
 /// Polling reports its own staleness, so the Yellowstone rules would only
 /// alert on a stream this deployment does not have.
 #[test]
@@ -359,15 +326,12 @@ fn alerting_timings_follow_the_configured_overrides() {
     let channels = BTreeSet::from([AlertChannel::Slack]);
     let mut config = config(vec![]);
     config.alerting.health_pending_period_seconds = 600;
-    config.alerting.multisig_unmatched_window_seconds = 7200;
     let document = provisioning_document(&config, &channels, false).unwrap();
 
-    let multisig = health_rule(&document, "ms-multisig-unmatched-slack").unwrap();
     assert_eq!(
-        multisig["data"][0]["model"]["expr"],
-        "max(increase(microscope_multisig_unmatched_state_total[7200s]))"
+        health_rule(&document, "ms-rpc-recovery-degraded-slack").unwrap()["for"],
+        "600s"
     );
-    assert_eq!(multisig["for"], "600s");
     assert_eq!(
         health_rule(&document, "ms-datasource-drop-slack").unwrap()["for"],
         "60s",

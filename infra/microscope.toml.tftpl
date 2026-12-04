@@ -49,9 +49,6 @@ rpc_poll_sustained_failure_seconds = ${alerting.rpc_poll_sustained_failure_secon
 %{ if alerting.health_pending_period_seconds != null ~}
 health_pending_period_seconds = ${alerting.health_pending_period_seconds}
 %{ endif ~}
-%{ if alerting.multisig_unmatched_window_seconds != null ~}
-multisig_unmatched_window_seconds = ${alerting.multisig_unmatched_window_seconds}
-%{ endif ~}
 %{ if alerting.health_slack_mention != null ~}
 health_slack_mention = ${jsonencode(alerting.health_slack_mention)}
 %{ endif ~}

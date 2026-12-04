@@ -1,4 +1,3 @@
-use metrics_util::debugging::{DebugValue, DebuggingRecorder};
 use solana_pubkey::Pubkey;
 
 use super::AddressResolver;
@@ -48,43 +47,7 @@ fn ignores_state_accounts_configured_for_another_version() {
     let v3 = multisig(MultisigVersion::V3);
     let v4 = multisig(MultisigVersion::V4);
     let resolver = AddressResolver::new(&[v3, v4], MultisigVersion::V4);
-    let recorder = DebuggingRecorder::new();
-    let snapshotter = recorder.snapshotter();
 
-    metrics::with_local_recorder(&recorder, || {
-        assert!(resolver.match_state(v4.state_address).is_some());
-        assert!(resolver.match_state(v3.state_address).is_none());
-    });
-
-    let unmatched = snapshotter
-        .snapshot()
-        .into_vec()
-        .into_iter()
-        .find(|(key, _, _, _)| key.key().name() == "microscope_multisig_unmatched_state_total")
-        .map(|(_, _, _, value)| value);
-    assert_eq!(unmatched, Some(DebugValue::Counter(1)));
-}
-
-#[test]
-fn counts_activity_on_a_state_account_the_deployment_does_not_monitor() {
-    let resolver = AddressResolver::new(&[multisig(MultisigVersion::V5)], MultisigVersion::V5);
-    let recorder = DebuggingRecorder::new();
-    let snapshotter = recorder.snapshotter();
-
-    metrics::with_local_recorder(&recorder, || {
-        assert!(resolver.match_state(Pubkey::new_unique()).is_none());
-    });
-
-    let (key, _, _, value) = snapshotter
-        .snapshot()
-        .into_vec()
-        .into_iter()
-        .find(|(key, _, _, _)| key.key().name() == "microscope_multisig_unmatched_state_total")
-        .expect("the unmatched state account is counted");
-
-    assert_eq!(value, DebugValue::Counter(1));
-    assert!(key
-        .key()
-        .labels()
-        .any(|label| label.key() == "version" && label.value() == "v5"));
+    assert!(resolver.match_state(v4.state_address).is_some());
+    assert!(resolver.match_state(v3.state_address).is_none());
 }

@@ -40,9 +40,6 @@ evaluation_interval_seconds = 10
 # How long a datasource health condition must hold before it notifies. Rules
 # backed by a log window cap this at half that window.
 # health_pending_period_seconds = 300
-# How long Squads activity matching another multisig keeps alerting, which has
-# to outlast the hours a proposal takes to be approved.
-# multisig_unmatched_window_seconds = 3600
 # Tag someone on every health alert sent to Slack: a Slack user ID such as
 # U0123ABCDEF, "@here" or "@channel".
 # health_slack_mention = "@here"

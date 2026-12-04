@@ -93,15 +93,6 @@ pub fn record_multisig_activity(version: &'static str, action: &'static str, fai
     .increment(1);
 }
 
-pub fn record_multisig_unmatched_state(version: &'static str) {
-    metrics::counter!(
-        "microscope_multisig_unmatched_state_total",
-        "provider" => "squads",
-        "version" => version
-    )
-    .increment(1);
-}
-
 pub fn record_transaction(failed: bool) {
     metrics::counter!("microscope_transactions_total").increment(1);
     if failed {

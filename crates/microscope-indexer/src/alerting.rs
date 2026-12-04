@@ -152,13 +152,6 @@ fn provisioning_document(
         health_rules.extend(yellowstone_health_rules(channels, pending_seconds));
     }
     health_rules.extend(log_delivery_rules(channels, pending_seconds));
-    if !config.multisigs.is_empty() {
-        health_rules.extend(multisig_health_rules(
-            channels,
-            config.alerting.multisig_unmatched_window_seconds,
-            pending_seconds,
-        ));
-    }
     if rpc_polling {
         health_rules.extend(rpc_health_rules(config, channels, pending_seconds));
     }
@@ -529,32 +522,6 @@ fn log_delivery_rules(channels: &BTreeSet<AlertChannel>, pending_seconds: u64) -
                 "log_delivery_stalled",
                 channel,
                 "The indexer decoded transactions but Alloy shipped no log entries. Decoded records are not reaching Loki, so every activity alert evaluates against an empty stream and stays silent.",
-                            pending_seconds,
-            )
-        })
-        .collect()
-}
-
-fn multisig_health_rules(
-    channels: &BTreeSet<AlertChannel>,
-    window_seconds: u64,
-    pending_seconds: u64,
-) -> Vec<Value> {
-    health_channel_names(channels)
-        .into_iter()
-        .map(|channel| {
-            prometheus_health_rule(
-                &format!("ms-multisig-unmatched-{channel}"),
-                &format!("Squads activity for another multisig [{channel}]"),
-                &format!(
-                    "max(increase(microscope_multisig_unmatched_state_total[{window_seconds}s]))"
-                ),
-                "$B > 0",
-                "OK",
-                "error",
-                "multisig_unmatched_state",
-                channel,
-                "Squads instructions decoded but referenced an internal state account that is not configured, so no multisig activity was recorded for them. A configured multisig.state_address or multisig.version is wrong. Without this alert a misconfigured vault is indistinguishable from an idle one: both leave the multisig panels empty.",
                             pending_seconds,
             )
         })

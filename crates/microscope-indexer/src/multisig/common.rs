@@ -32,10 +32,7 @@ impl AddressResolver {
     }
 
     pub fn match_state(&self, state_address: Pubkey) -> Option<AddressMatch> {
-        let Some(&vault_address) = self.vaults_by_state.get(&state_address) else {
-            telemetry::record_multisig_unmatched_state(self.squads_version);
-            return None;
-        };
+        let &vault_address = self.vaults_by_state.get(&state_address)?;
         Some(AddressMatch {
             configured_address: vault_address,
             state_address,

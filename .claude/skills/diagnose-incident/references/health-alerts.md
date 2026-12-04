@@ -9,7 +9,6 @@ Generated for every deployment, independent of the monitored program, so these a
 | Always | `rpc_recovery_disabled`, `rpc_checkpoint_corrupt`, `datasource_updates_dropped`, `log_delivery_stalled` |
 | `datasource.mode = "yellowstone"` | `yellowstone_endpoint_unreachable`, `yellowstone_stream_interrupted`, `yellowstone_gap_unrecovered`, `yellowstone_fallback_active`, `yellowstone_endpoint_degraded` |
 | `RPC_URL` set, or `mode = "rpc"` | `rpc_poll_stale`, `rpc_poll_lag`, `rpc_poll_failing`, `rpc_checkpoint_stale`, `rpc_transaction_quarantined`, `rpc_fallback_active`, `rpc_endpoint_degraded` |
-| `[multisig]` or `[[multisig]]` configured | `multisig_unmatched_state` |
 
 Only a deployment meeting every condition at once has all of them, and Grafana shows more rules than signals, because each signal generates one rule per notification channel. An operator asking why they never see one of these has probably not met its condition; check the deployment before treating absence as a bug. `microscope.toml` is safe to read. `.env` is not: every variable in it except `MICROSCOPE_DEPLOYMENT` and `MICROSCOPE_ENV` is a credential. The conditions only need to know which variables are set, so read the names alone:
 
@@ -34,7 +33,7 @@ Diagnose downward. An alert lower in this list is usually a symptom of one highe
 3. **`log_delivery_stalled`.** Decoded transactions are not reaching Loki. This masks more than the activity alerts: `datasource_updates_dropped` and `yellowstone_stream_interrupted` are themselves Loki queries, so they cannot fire while it is true. When this alert is up, treat every Loki-backed signal as unknown, not as negative.
 4. **`rpc_recovery_disabled`.** The `reason` label on `microscope_rpc_recovery_degraded` says which of exhausted provider history, a cursor past the confirmed head, or a checkpoint failure caused it. It stays off until the indexer restarts. In Yellowstone mode this converts every future disconnect into permanent loss; in RPC mode nothing is indexed at all. It is the direct cause of `yellowstone_gap_unrecovered` and often of `rpc_checkpoint_stale`.
 5. **`rpc_poll_failing`, `rpc_poll_stale`, `rpc_poll_lag`.** The poller is the exception handler for stream gaps, restarts, poison transactions, and RPC-only deployments. Broken, it explains a gap that never closes. `rpc_poll_failing` is the subtle one: enough polls still succeed to keep freshness and lag green, so recovery is partially dead rather than stopped. Read the poll failure logs for the provider error.
-6. **Everything else is independent.** `multisig_unmatched_state`, `rpc_transaction_quarantined`, and `rpc_checkpoint_corrupt` are local faults with their own causes.
+6. **Everything else is independent.** `rpc_transaction_quarantined` and `rpc_checkpoint_corrupt` are local faults with their own causes.
 
 ## Data loss
 
@@ -55,7 +54,6 @@ Step 4 of the procedure requires an explicit answer. Classify by alert:
 | `rpc_fallback_active` | No. The cursors carry over to the fallback. The primary RPC provider is down, or cannot serve the checkpoint; check its status page and the indexer log |
 | `yellowstone_endpoint_degraded`, `rpc_endpoint_degraded` | No. Another endpoint is working. The redundancy is gone: the `endpoint` label at 0 on `microscope_yellowstone_probe_healthy` or `microscope_rpc_endpoint_healthy` names the one to fix, usually a wrong fallback URL or token when it fires from the start |
 | `rpc_checkpoint_stale` | Not while running. A restart resumes from a stale cursor and re-fetches or misses the uncheckpointed window |
-| `multisig_unmatched_state` | No. This is a configuration fault: nothing was recorded for a configured vault because the config names the wrong account |
 | `DatasourceError` | No. Grafana failed to query, the indexer kept indexing. Every rule whose query failed was blind for the duration, `log_delivery_stalled` included, so confirm the indexer's own metrics and the Loki records for that window |
 
 ## Remediation
@@ -66,7 +64,6 @@ Step 4 of the procedure requires an explicit answer. Classify by alert:
 |-------|---------|
 | `rpc_transaction_quarantined`, `rpc_checkpoint_corrupt` | Clearing a quarantine alert |
 | `rpc_recovery_disabled` | RPC recovery disabled itself |
-| `multisig_unmatched_state` | Finding the Squads state address |
 | `yellowstone_endpoint_unreachable`, `yellowstone_stream_interrupted`, `yellowstone_fallback_active`, `yellowstone_endpoint_degraded`, `rpc_endpoint_degraded` | Datasource endpoints |
 | Any alert the operator says never fires | An alert never fires |
 | Any alert Grafana is still evaluating after a config change | Grafana still evaluates the old alerts |

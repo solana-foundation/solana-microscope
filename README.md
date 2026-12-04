@@ -594,9 +594,8 @@ locally verifies that the state account derives the configured default vault;
 no RPC lookup is needed. Live indexing and backfill monitor only the state
 account because record-producing Squads instructions reference it. Smart
 Account/v5 instructions scoped to a policy account instead of the `Settings`
-account are therefore not monitored; decoded Squads instructions that reference
-another state account are counted by
-`microscope_multisig_unmatched_state_total`.
+account are therefore not monitored. Squads instructions for another multisig
+that arrive in a transaction of a monitored program are skipped.
 
 A multisig can hold several vaults, and monitoring the state account covers all
 of them, not only the configured `vault_address`. Records report that
