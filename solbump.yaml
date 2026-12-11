@@ -1,0 +1,5 @@
+packages:
+  - group: solana
+policy:
+  breaking: always-attempt
+  cooldownDays: 3
