@@ -558,12 +558,17 @@ fn log_backed_alerts_link_to_the_matching_dashboard_panel() {
 }
 
 #[test]
-fn multisig_alerts_ignore_failed_squads_instructions() {
+fn multisig_and_program_upgrade_alerts_ignore_failed_transactions() {
     let config = config(vec![]);
 
-    let multisig = logql_query(&config, &alert(AlertKind::Multisig, "proposal_approved")).unwrap();
-    assert!(multisig.contains(", failed=\"failed\""));
-    assert!(multisig.contains("| failed = \"false\""));
+    for (kind, name) in [
+        (AlertKind::Multisig, "proposal_approved"),
+        (AlertKind::ProgramUpgrade, "program_upgraded"),
+    ] {
+        let query = logql_query(&config, &alert(kind, name)).unwrap();
+        assert!(query.contains(", failed=\"failed\""), "{query}");
+        assert!(query.contains("| failed = \"false\""), "{query}");
+    }
 
     for kind in [AlertKind::Event, AlertKind::Instruction] {
         let query = logql_query(&config, &alert(kind, "created")).unwrap();
@@ -1048,4 +1053,33 @@ fn deletes_contact_points_removed_from_the_previous_document() {
         current["deleteContactPoints"]
     );
     assert_eq!(regenerated["deleteRules"], current["deleteRules"]);
+}
+
+#[test]
+fn program_upgrade_alerts_match_the_action_on_the_configured_programs() {
+    let config = config(vec![]);
+    let query = logql_query(&config, &alert(AlertKind::ProgramUpgrade, "program_closed")).unwrap();
+
+    assert!(query.contains("| kind = \"program_upgrade\" | signal = \"program_closed\""));
+    assert!(query.contains("signal=\"action\", scope=\"program_id\""));
+    for program_id in config.alert_program_ids(&alert(AlertKind::ProgramUpgrade, "program_closed"))
+    {
+        assert!(query.contains(program_id), "{query}");
+    }
+}
+
+#[test]
+fn program_upgrade_rules_link_no_dashboard_panel() {
+    let document = provisioning_document(
+        &config(vec![alert(AlertKind::ProgramUpgrade, "program_upgraded")]),
+        &BTreeSet::new(),
+        false,
+    )
+    .unwrap();
+    let rule = rules(&document)
+        .find(|rule| rule["labels"]["signal_kind"] == "program_upgrade")
+        .unwrap();
+
+    assert_eq!(rule["labels"]["signal_name"], "program_upgraded");
+    assert!(rule["annotations"].get("__dashboardUid__").is_none());
 }

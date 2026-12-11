@@ -389,7 +389,7 @@ resource "aws_instance" "this" {
           contains([for program in local.programs : program.program_id], alert.program_id)
         )
       ])
-      error_message = "An alert's program_id must name a configured program, and applies to event and instruction alerts only."
+      error_message = "An alert's program_id must name a configured program, and multisig alerts do not take one."
     }
     precondition {
       condition     = var.alerting.health_slack_mention == null || contains(local.alert_channels, "slack")

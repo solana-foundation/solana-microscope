@@ -10,6 +10,7 @@ mod failover;
 mod files;
 mod health;
 mod instructions;
+mod loader;
 mod logging;
 mod multisig;
 mod processor;
@@ -28,6 +29,7 @@ use carbon_core::{
     filter::{DeduplicationFilter, Filter},
     pipeline::{Pipeline, PipelineBuilder, ShutdownStrategy},
 };
+use carbon_loader_v3_program_decoder::LoaderV3ProgramDecoder;
 use carbon_log_metrics::LogMetrics;
 use carbon_squads_smart_account_decoder::SquadsSmartAccountProgramDecoder;
 use carbon_squads_v3_decoder::SquadsMplDecoder;
@@ -98,10 +100,17 @@ fn deduplication_filters() -> Vec<Box<dyn Filter>> {
 
 fn with_instruction_pipes(
     builder: PipelineBuilder,
+    program_ids: &[solana_pubkey::Pubkey],
     multisigs: &[VerifiedMultisig],
 ) -> PipelineBuilder {
     let builder = programs::with_pipes(builder, deduplication_filters);
-    let mut builder = builder.transaction::<shipped::NoInstructions, _>(shipped::ShippedProcessor);
+    let mut builder = builder
+        .transaction::<shipped::NoInstructions, _>(shipped::ShippedProcessor)
+        .instruction_with_filters(
+            LoaderV3ProgramDecoder,
+            loader::LoaderProcessor::new(program_ids),
+            deduplication_filters(),
+        );
     let configures = |version| multisigs.iter().any(|multisig| multisig.version == version);
     if configures(MultisigVersion::V3) {
         builder = builder.instruction_with_filters(
@@ -290,7 +299,7 @@ async fn main() -> CarbonResult<()> {
             )
         }
     };
-    let mut pipeline = with_instruction_pipes(builder, &multisigs)
+    let mut pipeline = with_instruction_pipes(builder, &config.program_ids(), &multisigs)
         .shutdown_strategy(shutdown_strategy)
         .build()?;
     health::mark_started();
@@ -379,7 +388,7 @@ async fn run_backfill(
         ));
     }
     let cancellation = tokio_util::sync::CancellationToken::new();
-    let pipeline_result = with_instruction_pipes(builder, &multisigs)
+    let pipeline_result = with_instruction_pipes(builder, &config.program_ids(), &multisigs)
         .datasource_cancellation_token(cancellation.clone())
         .shutdown_strategy(ShutdownStrategy::ProcessPending)
         .build()?

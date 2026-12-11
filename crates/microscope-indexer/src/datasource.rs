@@ -57,7 +57,25 @@ struct Endpoint {
     label: String,
 }
 
+/// The reference Yellowstone server configuration's `account_include_max`.
+/// Providers set their own cap, so going over it is only a warning.
+const REFERENCE_ACCOUNT_INCLUDE_MAX: usize = 10;
+
+fn account_include_warning(monitored_addresses: &[Pubkey]) -> Option<String> {
+    (monitored_addresses.len() > REFERENCE_ACCOUNT_INCLUDE_MAX).then(|| {
+        format!(
+            "the Yellowstone filter includes {} accounts, two per program and one per multisig; \
+             an endpoint that keeps the reference cap of {REFERENCE_ACCOUNT_INCLUDE_MAX} \
+             refuses the subscription",
+            monitored_addresses.len()
+        )
+    })
+}
+
 pub fn yellowstone(monitored_addresses: &[Pubkey]) -> FailoverDatasource {
+    if let Some(warning) = account_include_warning(monitored_addresses) {
+        log::warn!("{warning}");
+    }
     let endpoints = endpoints(
         &env::var("GEYSER_URL").unwrap_or_default(),
         env::var("GEYSER_X_TOKEN").ok().as_deref(),

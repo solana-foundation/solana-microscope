@@ -762,6 +762,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "carbon-loader-v3-program-decoder"
+version = "0.1.0"
+dependencies = [
+ "borsh",
+ "carbon-core",
+ "serde",
+ "serde_json",
+ "solana-account 4.3.2",
+ "solana-instruction",
+ "solana-pubkey 4.2.1",
+]
+
+[[package]]
 name = "carbon-log-metrics"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2450,6 +2463,7 @@ dependencies = [
  "base64 0.22.1",
  "borsh",
  "carbon-core",
+ "carbon-loader-v3-program-decoder",
  "carbon-log-metrics",
  "carbon-squads-mpl-decoder",
  "carbon-squads-multisig-program-decoder",

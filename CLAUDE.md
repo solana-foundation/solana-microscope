@@ -23,7 +23,7 @@ A `cargo check` failing on "all possible versions conflict" is that, not a real 
 
 ### Decoder crates are generated, only their manifests are committed
 
-`crates/programs/` and `crates/{squads-v3,squads-v4,squads-smart-account}-decoder/`
+`crates/programs/` and `crates/{squads-v3,squads-v4,squads-smart-account,loader-v3}-decoder/`
 are gitignored output of `scripts/generate-decoder.sh` (`just generate`), which
 needs `microscope.toml` to exist. Each decoder has its own `[workspace]` and is
 covered by the root `exclude` list.

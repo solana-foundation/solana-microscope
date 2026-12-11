@@ -337,6 +337,11 @@ fn routes_every_activity_kind_on_telegram_to_its_activity_contact_point() {
                 "proposal_approved",
                 AlertChannel::Telegram,
             ),
+            alert_with_channel(
+                AlertKind::ProgramUpgrade,
+                "program_upgraded",
+                AlertChannel::Telegram,
+            ),
         ]),
         &channels,
         false,
@@ -358,6 +363,7 @@ fn routes_every_activity_kind_on_telegram_to_its_activity_contact_point() {
             ("event", "microscope-telegram-activity"),
             ("instruction", "microscope-telegram-activity"),
             ("multisig", "microscope-telegram-activity"),
+            ("program_upgrade", "microscope-telegram-activity"),
         ])
     );
 }

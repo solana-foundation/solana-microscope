@@ -919,7 +919,7 @@ fn log_panel_id(kind: AlertKind) -> Option<u64> {
     match kind {
         AlertKind::Event => Some(dashboard::EVENT_PANEL_ID),
         AlertKind::Multisig => Some(dashboard::MULTISIG_PANEL_ID),
-        AlertKind::Instruction => None,
+        AlertKind::Instruction | AlertKind::ProgramUpgrade => None,
     }
 }
 
@@ -934,6 +934,12 @@ fn logql_query(config: &Config, alert: &AlertRule) -> anyhow::Result<String> {
         AlertKind::Instruction => (
             "program_instruction",
             "name",
+            "program_id",
+            config.alert_program_ids(alert),
+        ),
+        AlertKind::ProgramUpgrade => (
+            "program_upgrade",
+            "action",
             "program_id",
             config.alert_program_ids(alert),
         ),
@@ -971,7 +977,7 @@ fn logql_query(config: &Config, alert: &AlertRule) -> anyhow::Result<String> {
     );
     let mut filters =
         format!("| kind = \"{record_kind}\" | signal = {quoted_name} | scope {scope_filter}");
-    if alert.kind == AlertKind::Multisig {
+    if alert.kind.matches_successful_only() {
         parser.push_str(", failed=\"failed\"");
         filters.push_str(" | failed = \"false\"");
     }

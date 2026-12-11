@@ -204,3 +204,5 @@ generate_decoder "idl/squads/v4.json" "idl/squads/v4.json" anchor \
     "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf" "crates/squads-v4-decoder" false false
 generate_decoder "idl/squads/smart-account-v0.1.json" "idl/squads/smart-account-v0.1.json" anchor \
     "SMRTzfY6DfH5ik3TKiyLFfXexV8uSG3d2UksSCYdunG" "crates/squads-smart-account-decoder" false false
+generate_decoder "idl/loader-v3/idl.json" "idl/loader-v3/idl.json" anchor \
+    "BPFLoaderUpgradeab1e11111111111111111111111" "crates/loader-v3-decoder" false false

@@ -16,7 +16,7 @@ use serde::{
 };
 use solana_pubkey::Pubkey;
 
-use crate::{alerting::RPC_POLL_FAILURE_WINDOW_SECONDS, multisig::action_names};
+use crate::{alerting::RPC_POLL_FAILURE_WINDOW_SECONDS, loader, multisig::action_names};
 
 const GRAFANA_SCHEDULER_INTERVAL_SECONDS: u64 = 10;
 const MIN_RPC_POLL_INTERVAL_SECONDS: u64 = 1;
@@ -32,6 +32,8 @@ pub enum AlertKind {
     Event,
     Instruction,
     Multisig,
+    #[serde(rename = "program_upgrade")]
+    ProgramUpgrade,
 }
 
 impl AlertKind {
@@ -40,7 +42,14 @@ impl AlertKind {
             Self::Event => "event",
             Self::Instruction => "instruction",
             Self::Multisig => "multisig",
+            Self::ProgramUpgrade => "program_upgrade",
         }
+    }
+
+    /// A failed multisig step or loader instruction changes nothing on chain,
+    /// so these alerts never fire on one.
+    pub const fn matches_successful_only(self) -> bool {
+        matches!(self, Self::Multisig | Self::ProgramUpgrade)
     }
 }
 
@@ -713,7 +722,8 @@ impl Config {
             if let Some(program_id) = &alert.program_id {
                 if alert.kind == AlertKind::Multisig {
                     bail!(
-                        "alerts entry at index {index} sets program_id,                          which applies to event and instruction alerts only"
+                        "alerts entry at index {index} sets program_id, \
+                         which multisig alerts do not take"
                     );
                 }
                 if !program_ids.contains(program_id.as_str()) {
@@ -754,6 +764,10 @@ impl Config {
                         .into_iter()
                         .collect()
                 }
+                AlertKind::ProgramUpgrade => loader::Action::ALL
+                    .iter()
+                    .map(|action| action.as_str())
+                    .collect(),
                 AlertKind::Multisig => self
                     .multisigs
                     .iter()
@@ -839,10 +853,11 @@ impl AlertRule {
             condition
                 .validate()
                 .with_context(|| format!("invalid condition at index {index}"))?;
-            if self.kind == AlertKind::Multisig && condition.field == "failed" {
+            if self.kind.matches_successful_only() && condition.field == "failed" {
                 bail!(
-                    "condition at index {index} is redundant or unsatisfiable: multisig alerts \
-                     already match successful activity only"
+                    "condition at index {index} is redundant or unsatisfiable: {} alerts \
+                     already match successful activity only",
+                    self.kind
                 );
             }
         }

@@ -1,6 +1,6 @@
 # Activity alerts
 
-Generated from this deployment's IDL and the `[[alerts]]` entries in `microscope.toml`, so their names differ per operator. Title is `<kind> <name> [<channel>]`, UID is `ms-` plus 32 hex characters, and `signal_kind` is `instruction`, `event`, or `multisig`.
+Generated from this deployment's IDL and the `[[alerts]]` entries in `microscope.toml`, so their names differ per operator. Title is `<kind> <name> [<channel>]`, UID is `ms-` plus 32 hex characters, and `signal_kind` is `instruction`, `event`, `multisig`, or `program_upgrade`.
 
 These say the monitored program did something the operator asked to be told about. That is not by itself a fault: half of them are working as intended and the answer is "this is the activity you asked to see, here is what it was". Decide which case it is before proposing a remediation.
 
@@ -35,14 +35,15 @@ The classes below are the ones worth escalating on a single occurrence, because 
 | `multisig` `time_lock_changed` | The delay protecting every future privileged action changed. A reduction to zero is the pre-exploit move |
 | `multisig` `configuration_authority_changed`, `settings_authority_changed`, `vault_authority_added` | Control of the multisig itself moved |
 | `multisig` `spending_limit_added`, `spending_limit_used` | Funds moved, or can now move, without a proposal. This is the sanctioned bypass path, so a use that no signer expected is indistinguishable from a compromised one until asked |
-| `multisig` `transaction_created`, `transaction_executed` | If the upgrade authority is this multisig, a program upgrade goes through here. Microscope does not decode what the inner transaction does, so check the transaction in an explorer before concluding it was routine |
+| `multisig` `transaction_created`, `transaction_executed` | If the upgrade authority is this multisig, a program upgrade goes through here. Microscope decodes an inner loader instruction on a configured program as a `program_upgrade` record with the same signature; for anything else the inner transaction does, check it in an explorer before concluding it was routine |
+| `program_upgrade` `program_upgraded`, `upgrade_authority_changed`, `program_made_immutable`, `program_closed` | The code of a configured program, or who can change it, just changed. Report `authority` and, for an authority change, `new_authority`; check whether the authority is the expected multisig vault. A close removes the program's code and stops it from running |
 | `instruction` on an authority, admin, or pause instruction | The program's own privileged surface |
 | `instruction` on a parameter-setting instruction | Compare the new value in `data` against the bounds the deployment documented |
 | `event` on a circuit breaker or invariant violation | The program stopped itself. Treat as an active incident |
 
 For any of these, report three things beyond the decode: whether the transaction succeeded (`failed`), the signature with its explorer link, and whether the change went through the multisig or bypassed it. Then hand off: an escalating change is an incident-response question, not a Microscope one, and the deployment's own playbook and pause authority own it from there.
 
-Two limits to state rather than work around. Microscope cannot see a program upgrade directly, only the multisig transaction carrying it. And it cannot alert on activity that stopped, so "the alert did not fire" is never evidence that a privileged action did not happen through a path Microscope does not watch. Account balances and instructions of other programs (upgrades, SPL transfers, durable nonces) are also out of view.
+Two limits to state rather than work around. Microscope sees upgrades, upgrade-authority changes and closes only of configured programs owned by the BPF Upgradeable Loader, as `program_upgrade` records. And it cannot alert on activity that stopped, so "the alert did not fire" is never evidence that a privileged action did not happen through a path Microscope does not watch. Account balances and instructions of other programs (upgrades, SPL transfers, durable nonces) are also out of view.
 
 ## The alert should have fired and did not
 

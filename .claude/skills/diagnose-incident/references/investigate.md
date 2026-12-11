@@ -74,6 +74,7 @@ Everything the indexer decodes is a single-line JSON log on the stream `{service
 | `program_event` | `name`, `data`, `source`, `program_id`, `instruction`, plus the same position and transaction fields |
 | `event_decode_failure` | `rejected`, `source`, `program_id`, `instruction`, `signature`, `slot`, `block_time` |
 | `multisig_activity` | `action`, `provider`, `squads_version`, `idl_version`, `instruction`, `data`, `vault_address`, `multisig_address`, `configured_address_kind`, plus the same position and transaction fields |
+| `program_upgrade` | `action`, `instruction`, `program_id`, `programdata_address`, `authority`, `new_authority`, `buffer`, `spill`, `recipient` (null where the action has none), plus the same position and transaction fields |
 
 Everything else on that stream is an ordinary human-readable indexer log line. To read raw records for one signature:
 

@@ -20,6 +20,7 @@ microscope-programs = { path = "../programs" }
 carbon-squads-v3-decoder = { package = "carbon-squads-mpl-decoder", path = "../squads-v3-decoder", features = ["serde"] }
 carbon-squads-v4-decoder = { package = "carbon-squads-multisig-program-decoder", path = "../squads-v4-decoder", features = ["serde"] }
 carbon-squads-smart-account-decoder = { package = "carbon-squads-smart-account-program-decoder", path = "../squads-smart-account-decoder", features = ["serde"] }
+carbon-loader-v3-program-decoder = { path = "../loader-v3-decoder", features = ["serde"] }
 yellowstone-grpc-proto = "12.7.0"
 yellowstone-grpc-client = "13.5.0"
 solana-signature = "3.4.1"

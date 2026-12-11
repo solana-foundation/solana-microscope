@@ -74,7 +74,8 @@ That JSON path is absent from the record. Read the raw record in Loki and fix
 
 Confirm the record is in Loki, then that field path, operator, and value type
 match it. `match = "all"` needs one record satisfying every condition, `exists`
-does not match `null` or `""`, and multisig alerts ignore failed instructions.
+does not match `null` or `""`, and multisig and program upgrade alerts ignore
+failed instructions.
 Then check that the rule is provisioned and unpaused, that the lookback window
 covers the activity, and that its channel has credentials.
 
@@ -115,7 +116,10 @@ a cursor beyond the confirmed head, or a checkpoint failure. It stays off until
 restart. With `RPC_FALLBACK_URLS` set, an endpoint that cannot serve the
 checkpoint is only given up on, and recovery disables itself once every
 endpoint has been. For exhausted history, point `RPC_URL` at an endpoint holding the
-missing slots, or backfill the gap and remove the checkpoint. A checkpoint whose
+missing slots, or backfill the gap and remove the checkpoint. The poller also
+reads each program's ProgramData address; it derives from the program, so it
+never causes a mismatch, and a checkpoint written before it was polled starts
+it at the program's cursor. A checkpoint whose
 cluster, program, or addresses do not match the deployment disables recovery on
 purpose; fix the config or endpoint, and remove it only if the target genuinely
 changed. Adding or removing a multisig is such a change:
@@ -126,6 +130,26 @@ docker compose run --rm --entrypoint sh indexer \
   -c 'rm -f /var/lib/solana-microscope/rpc-polling.json'
 docker compose up -d indexer
 ```
+
+### After rolling back to a release without program upgrade alerts
+
+A checkpoint written by this release holds a cursor for each program's
+ProgramData address, which an older release reads as incomplete. On its first
+start the older release logs
+
+```text
+RPC recovery checkpoint was corrupt (checkpoint has incomplete cursor data); moved it to /var/lib/solana-microscope/rpc-polling.json.corrupt-<timestamp> and starting from a fresh replay window
+```
+
+and `microscope_rpc_checkpoint_quarantined_files` counts the moved file. Treat
+it as above: backfill the period the indexer was down if it matters, then delete
+the file.
+
+Upgrading again starts each ProgramData cursor at its program's cursor, and the
+older release never read the ProgramData addresses. An upgrade-authority change
+or a make-immutable in the replay window behind that cursor is therefore
+recorded again, and its alert can fire a second time. Upgrades and closes also
+name the program, so they do not repeat.
 
 ### Cloud configuration does not update
 

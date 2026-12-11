@@ -34,6 +34,8 @@ const CHECKPOINT_ACTIVITY_WRITE_INTERVAL: Duration = Duration::from_secs(10);
 pub(super) struct CheckpointStore {
     path: PathBuf,
     identity: CheckpointIdentity,
+    cursor_fallbacks: BTreeMap<String, String>,
+    cursor_addresses: Vec<String>,
     replay_window_slots: u64,
     last_write_completed_at: Option<Instant>,
 }
@@ -70,10 +72,18 @@ impl CheckpointStore {
         genesis_hash: String,
         program_id: String,
         mut addresses: Vec<String>,
+        cursor_fallbacks: BTreeMap<String, String>,
         replay_window_slots: u64,
     ) -> Self {
         addresses.sort();
         addresses.dedup();
+        let cursor_addresses = addresses
+            .iter()
+            .chain(cursor_fallbacks.keys())
+            .cloned()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
         Self {
             path,
             identity: CheckpointIdentity {
@@ -81,6 +91,8 @@ impl CheckpointStore {
                 program_id,
                 addresses,
             },
+            cursor_fallbacks,
+            cursor_addresses,
             replay_window_slots,
             last_write_completed_at: None,
         }
@@ -143,8 +155,16 @@ impl CheckpointStore {
         };
         self.validate_identity(&document)?;
 
-        let cursor_addresses = document.cursors.keys().cloned().collect::<Vec<_>>();
-        if cursor_addresses != self.identity.addresses {
+        let mut stored_cursors = document.cursors;
+        for (address, source) in &self.cursor_fallbacks {
+            if stored_cursors.contains_key(address) {
+                continue;
+            }
+            if let Some(&scanned_slot) = stored_cursors.get(source) {
+                stored_cursors.insert(address.clone(), scanned_slot);
+            }
+        }
+        if stored_cursors.keys().cloned().collect::<Vec<_>>() != self.cursor_addresses {
             return self
                 .quarantine_corrupt("checkpoint has incomplete cursor data".to_string())
                 .await;
@@ -163,8 +183,7 @@ impl CheckpointStore {
             Ok(signatures) => signatures,
             Err(error) => return self.quarantine_corrupt(format!("{error:#}")).await,
         };
-        let cursors = document
-            .cursors
+        let cursors = stored_cursors
             .into_iter()
             .map(|(address, scanned_slot)| {
                 (
@@ -206,7 +225,7 @@ impl CheckpointStore {
     ) -> anyhow::Result<bool> {
         // `load` rejects a partial cursor set as corrupt, so writing one before
         // the first poll installs them all quarantines a valid checkpoint.
-        if cursors.keys().cloned().collect::<Vec<_>>() != self.identity.addresses {
+        if cursors.keys().cloned().collect::<Vec<_>>() != self.cursor_addresses {
             return Ok(false);
         }
 

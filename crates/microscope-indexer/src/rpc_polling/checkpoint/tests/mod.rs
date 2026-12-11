@@ -113,6 +113,7 @@ async fn rejects_checkpoints_from_another_cluster() {
         "devnet".to_string(),
         "program".to_string(),
         vec![address],
+        BTreeMap::new(),
         10,
     );
     let error = wrong_cluster.load().await.unwrap_err();
@@ -358,4 +359,99 @@ async fn counts_quarantined_checkpoints_until_the_operator_removes_them() {
 
     tokio::fs::remove_file(backup_path).await.unwrap();
     assert_eq!(store_under_test.quarantined_file_count().await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn an_older_checkpoint_starts_programdata_at_its_program_cursor() {
+    let path = checkpoint_path();
+    let program = Pubkey::new_unique().to_string();
+    let programdata = Pubkey::new_unique().to_string();
+    let mut older = store(path.clone(), vec![program.clone()], 10);
+    let cursors = BTreeMap::from([(program.clone(), AddressCursor { scanned_slot: 100 })]);
+    assert!(older
+        .save_if_due(&cursors, &BTreeMap::new(), &BTreeSet::new(), true)
+        .await
+        .unwrap());
+
+    let upgraded = CheckpointStore::new(
+        path,
+        "genesis".to_string(),
+        "program".to_string(),
+        vec![program.clone()],
+        BTreeMap::from([(programdata.clone(), program.clone())]),
+        10,
+    );
+    let CheckpointLoadOutcome::Loaded(loaded) = upgraded.load().await.unwrap() else {
+        panic!("a checkpoint without ProgramData cursors should still load");
+    };
+
+    assert_eq!(loaded.cursors[&program].scanned_slot, 90);
+    assert_eq!(loaded.cursors[&programdata].scanned_slot, 90);
+}
+
+#[tokio::test]
+async fn does_not_write_before_programdata_has_a_cursor() {
+    let path = checkpoint_path();
+    let program = Pubkey::new_unique().to_string();
+    let programdata = Pubkey::new_unique().to_string();
+    let mut checkpoint = CheckpointStore::new(
+        path.clone(),
+        "genesis".to_string(),
+        "program".to_string(),
+        vec![program.clone()],
+        BTreeMap::from([(programdata.clone(), program.clone())]),
+        10,
+    );
+    let program_only = BTreeMap::from([(program.clone(), AddressCursor { scanned_slot: 100 })]);
+    assert!(!checkpoint
+        .save_if_due(&program_only, &BTreeMap::new(), &BTreeSet::new(), true)
+        .await
+        .unwrap());
+
+    let both = BTreeMap::from([
+        (program, AddressCursor { scanned_slot: 100 }),
+        (programdata, AddressCursor { scanned_slot: 100 }),
+    ]);
+    assert!(checkpoint
+        .save_if_due(&both, &BTreeMap::new(), &BTreeSet::new(), true)
+        .await
+        .unwrap());
+    let saved: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(saved["addresses"].as_array().unwrap().len(), 1);
+    assert_eq!(saved["cursors"].as_object().unwrap().len(), 2);
+}
+
+/// A ProgramData address sees fewer transactions than its program, so its own
+/// stored cursor, not the program's, says how far it was scanned.
+#[tokio::test]
+async fn keeps_a_stored_programdata_cursor_below_the_program_cursor() {
+    let path = checkpoint_path();
+    let program = Pubkey::new_unique().to_string();
+    let programdata = Pubkey::new_unique().to_string();
+    let fallbacks = BTreeMap::from([(programdata.clone(), program.clone())]);
+    let store = || {
+        CheckpointStore::new(
+            path.clone(),
+            "genesis".to_string(),
+            "program".to_string(),
+            vec![program.clone()],
+            fallbacks.clone(),
+            10,
+        )
+    };
+    let cursors = BTreeMap::from([
+        (program.clone(), AddressCursor { scanned_slot: 100 }),
+        (programdata.clone(), AddressCursor { scanned_slot: 50 }),
+    ]);
+    assert!(store()
+        .save_if_due(&cursors, &BTreeMap::new(), &BTreeSet::new(), true)
+        .await
+        .unwrap());
+
+    let CheckpointLoadOutcome::Loaded(loaded) = store().load().await.unwrap() else {
+        panic!("the saved checkpoint should load");
+    };
+
+    assert_eq!(loaded.cursors[&program].scanned_slot, 90);
+    assert_eq!(loaded.cursors[&programdata].scanned_slot, 40);
 }
