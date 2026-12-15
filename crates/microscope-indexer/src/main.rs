@@ -39,6 +39,7 @@ use multisig::{SmartAccountProcessor, SquadsV3Processor, SquadsV4Processor, Veri
 use sha2::{Digest, Sha256};
 
 // reqwest's `rustls-no-provider` ships none, and Err means one is already installed.
+#[allow(deprecated)]
 pub(crate) fn install_crypto_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
