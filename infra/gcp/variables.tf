@@ -353,7 +353,7 @@ variable "alerting" {
 }
 
 variable "alerts" {
-  description = "Program event, instruction, and Squads multisig alerts provisioned in Grafana."
+  description = "Program event, instruction, Squads multisig, and program upgrade alerts provisioned in Grafana."
   type = list(object({
     kind                        = optional(string, "event")
     name                        = string
@@ -372,7 +372,7 @@ variable "alerts" {
   validation {
     condition = alltrue([
       for alert in var.alerts :
-      contains(["event", "instruction", "multisig"], alert.kind) &&
+      contains(["event", "instruction", "multisig", "program_upgrade"], alert.kind) &&
       length(trimspace(alert.name)) > 0 &&
       contains(["all", "any"], alert.match) &&
       contains(["critical", "error", "warning", "info"], alert.severity) &&
@@ -421,6 +421,23 @@ variable "alerts" {
       length(distinct([for field in alert.label_fields : replace(field, ".", "_")])) == length(alert.label_fields)
     ])
     error_message = "alerts label_fields must hold at most 5 dot-separated JSON paths of letters, numbers, and underscores, and no two of them may become the same label once dots become underscores."
+  }
+
+  validation {
+    condition = alltrue([
+      for alert in var.alerts :
+      alert.kind != "program_upgrade" || contains(["program_upgraded", "upgrade_authority_changed", "program_made_immutable", "program_closed"], alert.name)
+    ])
+    error_message = "program_upgrade alerts must be named program_upgraded, upgrade_authority_changed, program_made_immutable, or program_closed."
+  }
+
+  validation {
+    condition = alltrue([
+      for alert in var.alerts :
+      !contains(["multisig", "program_upgrade"], alert.kind) ||
+      try(alltrue([for condition in alert.conditions : try(condition.field, null) != "failed"]), true)
+    ])
+    error_message = "multisig and program_upgrade alerts already match successful activity only, so they take no condition on failed."
   }
 }
 

@@ -35,6 +35,7 @@ COPY --from=decoders /app/crates/programs crates/programs
 COPY --from=decoders /app/crates/squads-v3-decoder crates/squads-v3-decoder
 COPY --from=decoders /app/crates/squads-v4-decoder crates/squads-v4-decoder
 COPY --from=decoders /app/crates/squads-smart-account-decoder crates/squads-smart-account-decoder
+COPY --from=decoders /app/crates/loader-v3-decoder crates/loader-v3-decoder
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
@@ -45,6 +46,7 @@ COPY --from=decoders /app/crates/programs crates/programs
 COPY --from=decoders /app/crates/squads-v3-decoder crates/squads-v3-decoder
 COPY --from=decoders /app/crates/squads-v4-decoder crates/squads-v4-decoder
 COPY --from=decoders /app/crates/squads-smart-account-decoder crates/squads-smart-account-decoder
+COPY --from=decoders /app/crates/loader-v3-decoder crates/loader-v3-decoder
 COPY --from=planner /app/recipe.json recipe.json
 RUN cargo chef cook --release --recipe-path recipe.json -p microscope-indexer
 COPY . .

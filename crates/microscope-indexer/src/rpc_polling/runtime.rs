@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fmt,
     time::{Duration, Instant},
 };
@@ -11,15 +11,16 @@ use carbon_core::{
 };
 use solana_client::nonblocking::rpc_client::RpcClient;
 use solana_commitment_config::CommitmentConfig;
+use solana_pubkey::Pubkey;
 use solana_signature::Signature;
 use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
 
 use super::{
     checkpoint::{stored_genesis_hash, CheckpointLoadOutcome, CheckpointMismatch, CheckpointStore},
-    monitored_addresses, unreachable_below, PollingState, RpcPollingDatasource,
+    identity_addresses, monitored_addresses, unreachable_below, PollingState, RpcPollingDatasource,
 };
-use crate::{delivered::DeliveredSignatures, failover, shipped, telemetry};
+use crate::{delivered::DeliveredSignatures, failover, loader, shipped, telemetry};
 
 const CHECKPOINT_LOAD_ATTEMPTS: u32 = 3;
 const RECOVERY_DISABLE_AFTER_CONSECUTIVE: u32 = 3;
@@ -150,19 +151,14 @@ impl Datasource for RpcPollingDatasource {
             telemetry::set_rpc_endpoint_healthy(label, true);
         }
         let mut last_probe: Option<Instant> = None;
-        let journal_identity = {
-            let mut addresses = addresses
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>();
-            addresses.sort();
-            format!("{genesis_hash} {program_identity} {}", addresses.join(","))
-        };
+        let targets = identity_addresses(&self.program_ids, &self.multisig_state_addresses);
+        let journal_identity = format!("{genesis_hash} {program_identity} {}", targets.join(","));
         let mut checkpoint = CheckpointStore::new(
             self.checkpoint_path.clone(),
             genesis_hash.clone(),
             program_identity,
-            addresses.iter().map(ToString::to_string).collect(),
+            targets,
+            programdata_cursor_fallbacks(&self.program_ids),
             self.replay_window_slots,
         );
         let loaded = {
@@ -573,6 +569,18 @@ async fn wait_with_recovery_disabled(
     );
     cancellation_token.cancelled().await;
     Ok(())
+}
+
+fn programdata_cursor_fallbacks(program_ids: &[Pubkey]) -> BTreeMap<String, String> {
+    program_ids
+        .iter()
+        .map(|program_id| {
+            (
+                loader::programdata_address(program_id).to_string(),
+                program_id.to_string(),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -10,6 +10,18 @@ version and the section heading below.
 
 ### Added
 
+- Program upgrades are recorded and can alert. Every deployment decodes the BPF
+  Upgradeable Loader and logs a `program_upgrade` record when an `Upgrade`,
+  `SetAuthority`, `SetAuthorityChecked` or `Close` changes a configured
+  program, also when a multisig runs it as an inner instruction. The record
+  names the program, its ProgramData account, the signing `authority`, and
+  `new_authority`, `buffer`, `spill` or `recipient` where the action has them.
+  Alert with `kind = "program_upgrade"` and one of `program_upgraded`,
+  `upgrade_authority_changed`, `program_made_immutable` or `program_closed`;
+  these alerts match successful transactions only, like multisig alerts.
+  Deployments without such an alert provision the same rules and contact
+  points as before. In Terraform, set `kind = "program_upgrade"` on an
+  `alerts` object.
 - `label_fields` on an `[[alerts]]` entry shows record fields in the alert, for
   example `label_fields = ["data.group", "data.refunded_total"]`. Each path
   becomes an alert label (`data_group`), and a `fields` annotation lists them
@@ -39,6 +51,18 @@ version and the section heading below.
 
 ### Changed
 
+- Each program is now two monitored addresses, the program and its ProgramData
+  account, because upgrade-authority changes name only the ProgramData account.
+  The Yellowstone filter holds two accounts per program plus one per multisig,
+  and the indexer warns at startup above 10, the reference server's cap; the RPC
+  poller makes one more `getSignaturesForAddress` call per program on each poll,
+  and backfill crawls one more address per program. An existing RPC checkpoint
+  keeps loading. Rolling back to an earlier release moves the checkpoint aside
+  as corrupt once, and upgrading again can repeat recent authority-change alerts
+  (see "After rolling back to a release without program upgrade alerts" in
+  `docs/operations.md`).
+- Terraform rejects a `failed` condition on `multisig` and `program_upgrade`
+  alerts at plan time instead of failing the reconcile on the VM.
 - A Telegram message that holds several health alerts keeps 350 characters of
   each description instead of 100, with or without `own_policy_tree`. Event,
   instruction and multisig alerts keep 100. On Grafana Cloud, push the
