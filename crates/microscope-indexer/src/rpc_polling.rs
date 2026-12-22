@@ -31,7 +31,7 @@ use self::{
 use crate::{
     backfill::{self, FetchError},
     delivered::DeliveredSignatures,
-    failover, shipped, telemetry,
+    failover, loader, shipped, telemetry,
 };
 
 const CONCURRENT_TRANSACTION_FETCHES: usize = 5;
@@ -380,12 +380,31 @@ impl RpcPollingDatasource {
     }
 }
 
+/// Loader authority changes name a program's ProgramData account but never the
+/// program itself.
 pub fn monitored_addresses(
     program_ids: &[Pubkey],
     multisig_state_addresses: &[Pubkey],
 ) -> Vec<Pubkey> {
     let mut addresses = program_ids.to_vec();
     addresses.extend_from_slice(multisig_state_addresses);
+    addresses.extend(program_ids.iter().map(loader::programdata_address));
+    addresses.sort_unstable();
+    addresses.dedup();
+    addresses
+}
+
+/// Sorted as base58 strings, the order the shipped-journal header has always
+/// used, so the header of an existing deployment keeps matching.
+pub(super) fn identity_addresses(
+    program_ids: &[Pubkey],
+    multisig_state_addresses: &[Pubkey],
+) -> Vec<String> {
+    let mut addresses = program_ids
+        .iter()
+        .chain(multisig_state_addresses)
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
     addresses.sort_unstable();
     addresses.dedup();
     addresses

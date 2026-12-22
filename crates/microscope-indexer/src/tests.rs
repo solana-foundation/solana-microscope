@@ -60,6 +60,22 @@ fn reads_failed_updates_from_the_metrics_snapshot() {
     assert_eq!(super::carbon_failed_updates(&snapshot), 3);
 }
 
+const LOADER_PIPE: usize = 1;
+
+fn always_registered_pipes() -> usize {
+    programs::compiled().len() + LOADER_PIPE
+}
+
+#[test]
+fn registers_the_loader_decoder_without_a_multisig() {
+    assert_eq!(
+        with_instruction_pipes(Pipeline::builder(), &[], &[])
+            .instruction_pipes
+            .len(),
+        always_registered_pipes()
+    );
+}
+
 #[test]
 fn registers_only_the_configured_squads_decoder() {
     for version in [
@@ -67,11 +83,11 @@ fn registers_only_the_configured_squads_decoder() {
         MultisigVersion::V4,
         MultisigVersion::V5,
     ] {
-        let builder = with_instruction_pipes(Pipeline::builder(), &[multisig(version)]);
+        let builder = with_instruction_pipes(Pipeline::builder(), &[], &[multisig(version)]);
 
         assert_eq!(
             builder.instruction_pipes.len(),
-            programs::compiled().len() + 1
+            always_registered_pipes() + 1
         );
     }
 }
@@ -80,10 +96,10 @@ fn registers_only_the_configured_squads_decoder() {
 fn registers_one_squads_decoder_per_configured_version() {
     let same_version = [multisig(MultisigVersion::V4), multisig(MultisigVersion::V4)];
     assert_eq!(
-        with_instruction_pipes(Pipeline::builder(), &same_version)
+        with_instruction_pipes(Pipeline::builder(), &[], &same_version)
             .instruction_pipes
             .len(),
-        programs::compiled().len() + 1
+        always_registered_pipes() + 1
     );
 
     let mixed = [
@@ -92,10 +108,10 @@ fn registers_one_squads_decoder_per_configured_version() {
         multisig(MultisigVersion::V3),
     ];
     assert_eq!(
-        with_instruction_pipes(Pipeline::builder(), &mixed)
+        with_instruction_pipes(Pipeline::builder(), &[], &mixed)
             .instruction_pipes
             .len(),
-        programs::compiled().len() + 2
+        always_registered_pipes() + 2
     );
 }
 
@@ -103,7 +119,7 @@ fn registers_one_squads_decoder_per_configured_version() {
 /// journal a completion boundary rather than a first-instruction one.
 #[test]
 fn journals_shipped_transactions_from_a_transaction_pipe() {
-    let builder = with_instruction_pipes(Pipeline::builder(), &[]);
+    let builder = with_instruction_pipes(Pipeline::builder(), &[], &[]);
 
     assert_eq!(builder.transaction_pipes.len(), 1);
 }

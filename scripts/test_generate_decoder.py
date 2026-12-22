@@ -109,6 +109,8 @@ class GenerateDecoderStamp(unittest.TestCase):
             (root / "idl" / "squads").mkdir(parents=True)
             for name in ("v3.json", "v4.json", "smart-account-v0.1.json"):
                 (root / "idl" / "squads" / name).write_text("{}")
+            (root / "idl" / "loader-v3").mkdir()
+            (root / "idl" / "loader-v3" / "idl.json").write_text("{}")
             (root / "idl.json").write_text(json.dumps(idl_with([struct("A", ("x", "u8"))], [])))
             (root / "microscope.toml").write_text(
                 'program_id = "11111111111111111111111111111111"\nidl_path = "idl.json"\n'

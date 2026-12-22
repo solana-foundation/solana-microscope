@@ -336,7 +336,7 @@ fn an_alert_program_id_narrows_the_names_it_may_use() {
 
     let multisig = config(AlertKind::Multisig, "proposal_approved", Some(with_events))
         .expect_err("multisig alerts are not scoped by program");
-    assert!(format!("{multisig:#}").contains("event and instruction alerts only"));
+    assert!(format!("{multisig:#}").contains("which multisig alerts do not take"));
 }
 
 #[test]
@@ -845,4 +845,77 @@ fn rejects_alert_evaluation_interval_outside_grafana_scheduler() {
         "evaluation_interval_seconds must be a multiple of the Grafana scheduler interval \
              (10 seconds)"
     ));
+}
+
+#[test]
+fn program_upgrade_alerts_name_a_loader_action_and_need_no_multisig() {
+    let parsed: Config = toml::from_str(
+        r#"program_id = "11111111111111111111111111111111"
+idl_path = "Cargo.toml"
+
+[[alerts]]
+kind = "program_upgrade"
+name = "program_upgraded"
+severity = "critical""#,
+    )
+    .unwrap();
+    assert_eq!(parsed.alert_rules[0].kind, AlertKind::ProgramUpgrade);
+
+    let valid = "11111111111111111111111111111111";
+    let mut config = config(valid, valid, IDL);
+    config.multisigs.clear();
+    for name in [
+        "program_upgraded",
+        "upgrade_authority_changed",
+        "program_made_immutable",
+        "program_closed",
+    ] {
+        config.alert_rules = vec![alert(AlertKind::ProgramUpgrade, name)];
+        config
+            .validate(Path::new("microscope.toml"))
+            .unwrap_or_else(|error| panic!("{name}: {error:#}"));
+    }
+
+    config.alert_rules = vec![alert(AlertKind::ProgramUpgrade, "upgrade")];
+    let error = config
+        .validate(Path::new("microscope.toml"))
+        .expect_err("the loader never emits an action named upgrade");
+    assert!(format!("{error:#}").contains("unknown program_upgrade signal \"upgrade\""));
+    assert!(format!("{error:#}").contains("program_made_immutable"));
+}
+
+#[test]
+fn program_upgrade_alerts_reject_a_failed_condition() {
+    let valid = "11111111111111111111111111111111";
+    let mut config = config(valid, valid, IDL);
+    let mut rule = alert(AlertKind::ProgramUpgrade, "program_closed");
+    rule.conditions = vec![AlertCondition {
+        field: "failed".to_string(),
+        operator: AlertConditionOperator::Eq,
+        value: Some(AlertConditionValue::Boolean(true)),
+    }];
+    config.alert_rules = vec![rule];
+
+    let error = config
+        .validate(Path::new("microscope.toml"))
+        .expect_err("a failed loader instruction changes nothing, so it never alerts");
+    assert!(format!("{error:#}").contains("program_upgrade alerts already match successful"));
+}
+
+#[test]
+fn program_upgrade_alerts_can_be_scoped_to_one_configured_program() {
+    let valid = "11111111111111111111111111111111";
+    let mut config = config(valid, valid, IDL);
+    let scoped = |program_id: &str| {
+        let mut rule = alert(AlertKind::ProgramUpgrade, "program_upgraded");
+        rule.program_id = Some(program_id.to_string());
+        rule
+    };
+    config.alert_rules = vec![scoped(valid)];
+    config.validate(Path::new("microscope.toml")).unwrap();
+
+    config.alert_rules = vec![scoped("SysvarC1ock11111111111111111111111111111111")];
+    assert!(config
+        .validate(Path::new("microscope.toml"))
+        .is_err_and(|error| format!("{error:#}").contains("not a configured program")));
 }

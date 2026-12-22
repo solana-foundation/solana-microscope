@@ -18,6 +18,7 @@ use super::{
 use crate::test_support::client_error;
 use crate::{
     backfill::FetchError,
+    loader,
     rpc_polling::progress::SignatureContext,
     test_support::{signature, squads_v4_vault_execute},
 };
@@ -71,19 +72,56 @@ fn rejects_a_non_http_fallback_and_a_repeated_host() {
 }
 
 #[test]
-fn monitors_every_program_and_every_multisig_state_account() {
+fn monitors_every_program_its_programdata_and_every_multisig_state_account() {
     let program_ids = [Pubkey::new_unique(), Pubkey::new_unique()];
     let state_addresses = [Pubkey::new_unique(), Pubkey::new_unique()];
-    let mut expected = [program_ids, state_addresses].concat();
+    let programdata = program_ids.map(|program_id| loader::programdata_address(&program_id));
+    let mut expected = [program_ids, state_addresses, programdata].concat();
     expected.sort_unstable();
 
     assert_eq!(
         super::monitored_addresses(&program_ids, &state_addresses),
         expected
     );
+    let mut single = vec![program_ids[0], programdata[0]];
+    single.sort_unstable();
     assert_eq!(
         super::monitored_addresses(&program_ids[..1], &program_ids[..1]),
-        program_ids[..1]
+        single
+    );
+}
+
+#[test]
+fn identity_addresses_leave_out_derived_programdata() {
+    let program_ids = [Pubkey::new_unique()];
+    let state_addresses = [Pubkey::new_unique()];
+    let mut expected = [program_ids, state_addresses]
+        .concat()
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+    expected.sort_unstable();
+
+    assert_eq!(
+        super::identity_addresses(&program_ids, &state_addresses),
+        expected
+    );
+}
+
+/// These two sort one way as bytes and the other way as base58 strings.
+#[test]
+fn identity_addresses_sort_as_strings() {
+    let program = "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44";
+    let multisig = "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf";
+    let (program_key, multisig_key) = (
+        Pubkey::from_str_const(program),
+        Pubkey::from_str_const(multisig),
+    );
+    assert!(multisig_key < program_key);
+
+    assert_eq!(
+        super::identity_addresses(&[program_key], &[multisig_key]),
+        [program, multisig]
     );
 }
 

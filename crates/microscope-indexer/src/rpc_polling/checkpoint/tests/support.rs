@@ -8,6 +8,7 @@ pub fn store(path: PathBuf, addresses: Vec<String>, replay_window_slots: u64) ->
         "genesis".to_string(),
         "program".to_string(),
         addresses,
+        Default::default(),
         replay_window_slots,
     )
 }

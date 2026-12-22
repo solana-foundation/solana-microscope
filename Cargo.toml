@@ -8,6 +8,7 @@ exclude = [
     "crates/squads-v3-decoder",
     "crates/squads-v4-decoder",
     "crates/squads-smart-account-decoder",
+    "crates/loader-v3-decoder",
 ]
 
 [profile.dev]

@@ -19,6 +19,8 @@ __pycache__/
 !/crates/squads-v4-decoder/Cargo.toml
 /crates/squads-smart-account-decoder/*
 !/crates/squads-smart-account-decoder/Cargo.toml
+/crates/loader-v3-decoder/*
+!/crates/loader-v3-decoder/Cargo.toml
 # generated from microscope.toml when Grafana provisioning starts
 /grafana/dashboards/
 /grafana/provisioning/alerting/

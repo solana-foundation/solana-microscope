@@ -21,6 +21,7 @@ Foundation does not host it or receive deployment data.
 | Instruction | `program_instruction` | IDL-decoded program instruction |
 | Event | `program_event` | IDL-decoded log or direct event-CPI |
 | Multisig | `multisig_activity` | Squads instruction mapped to a stable action |
+| Program upgrade | `program_upgrade` | Upgrade, upgrade-authority change, or close of a monitored program, direct or through a multisig |
 | Decode failure | `event_decode_failure` | Event payload the IDL decoder rejected |
 
 Microscope provides:
@@ -166,13 +167,14 @@ channels = ["pagerduty"]
 
 Alerts support:
 
-- Kinds: `event`, `instruction`, `multisig`
-- Names: the snake_cased instruction or event declared by `idl_path`, or an
-  action emitted by a configured multisig version; anything else is rejected
-  at startup instead of becoming a rule that can never fire. A few Squads
-  actions whose instructions reference no state account (for example
-  `multisig_created` and the `program_*` actions) validate but cannot fire for
-  a configured deployment
+- Kinds: `event`, `instruction`, `multisig`, `program_upgrade`
+- Names: the snake_cased instruction or event declared by `idl_path`, an
+  action emitted by a configured multisig version, or one of the four
+  `program_upgrade` actions; anything else is rejected at startup instead of
+  becoming a rule that can never fire. A few Squads actions whose
+  instructions reference no state account (for example `multisig_created`
+  and the Squads `program_*` actions) validate but cannot fire for a
+  configured deployment
 - Severities: `critical`, `error`, `warning`, `info`
 - Condition groups: `match = "all"` (default) or `match = "any"`
 - Operators: `exists`, `contains`, `eq`, `ne`, `gt`, `gte`, `lt`, `lte`
@@ -190,9 +192,9 @@ Alerts support:
 - Record fields in messages: `label_fields` lists up to five JSON paths to show
   in the alert
 - Dot-separated JSON field paths
-- Multisig alerts fire on successful activity only; failed Squads instructions
-  stay visible in the dashboard and metrics but never page. Event and
-  instruction alerts keep `failed` as an explicit condition
+- Multisig and program upgrade alerts fire on successful activity only;
+  failed Squads or loader instructions stay visible in Loki but never page.
+  Event and instruction alerts keep `failed` as an explicit condition
 
 Dashboard fields are also JSON paths. Missing fields render as empty cells;
 complete records remain available in Loki. Every record also carries
@@ -399,8 +401,9 @@ replay_window_slots = 600
 ```
 
 Set `RPC_URL` and leave `GEYSER_URL` empty. RPC mode polls confirmed signatures
-for the configured program and optional Squads state account, then fetches each
-new transaction through the same decoding pipeline.
+for each configured program, its ProgramData account, and each optional Squads
+state account, then fetches each new transaction through the same decoding
+pipeline.
 
 RPC polling and Yellowstone reconciliation share an atomic checkpoint under
 `MICROSCOPE_STATE_DIR`. Every poll rescans `replay_window_slots` behind the
@@ -558,10 +561,13 @@ idl_path = "idl/second.json"
 `just generate` and the image build produce one decoder per table, in this
 order, so the list is a build input the same way a single program is: change it
 and rebuild. Every program shares the one Yellowstone subscription and the one
-RPC poller. Each monitored address costs one `getSignaturesForAddress` call per
-poll, and Yellowstone endpoints cap how many accounts one filter may include
-(10 in the reference server configuration), counting programs and multisig
-state accounts together.
+RPC poller. Each program is two monitored addresses, the program and its
+ProgramData account, and each multisig adds its state account. Each monitored
+address costs one `getSignaturesForAddress` call per poll, and Yellowstone
+endpoints cap how many accounts one filter may include (10 in the reference
+server configuration), so the count to keep under that cap is two per program
+plus one per multisig. The indexer logs a warning at startup when the
+Yellowstone filter holds more than 10 accounts.
 
 Records, the event table and the instruction and event counters carry
 `program_id`. An `event` or `instruction` alert matches its name on every
@@ -661,6 +667,41 @@ changes.
 Pinned Squads IDL sources are documented in
 [`idl/squads/README.md`](idl/squads/README.md). Generated decoder crates are
 ignored by Git and should not be edited directly.
+
+### Program upgrades
+
+Every deployment also decodes the BPF Upgradeable Loader and logs a
+`program_upgrade` record when a transaction changes a configured program:
+
+| Action | Loader instruction |
+| --- | --- |
+| `program_upgraded` | `Upgrade` |
+| `upgrade_authority_changed` | `SetAuthority` or `SetAuthorityChecked` with a new authority |
+| `program_made_immutable` | `SetAuthority` with no new authority |
+| `program_closed` | `Close` of the program's ProgramData account |
+
+The record names the program (`program_id`, `programdata_address`), the
+signing `authority`, and, where the action has them, `new_authority`,
+`buffer`, `spill` and `recipient`; the others are `null`. A multisig that runs
+the instruction shows up as its vault in `authority`, next to the multisig's
+own `transaction_executed` record with the same signature. Buffer writes,
+buffer authority changes, `ExtendProgram`, and other programs' upgrades
+produce no record.
+
+Authority changes name only the program's ProgramData account, so microscope
+also watches each program's ProgramData address. Alert with:
+
+```toml
+[[alerts]]
+kind = "program_upgrade"
+name = "upgrade_authority_changed"
+severity = "critical"
+channels = ["telegram"]
+label_fields = ["authority", "new_authority"]
+```
+
+The loader decoder is generated from the IDL pinned in
+[`idl/loader-v3/README.md`](idl/loader-v3/README.md).
 
 ## Prebuilt container images
 
@@ -821,8 +862,8 @@ stack running:
 RPC_URL=https://your-rpc-endpoint just backfill 7d
 ```
 
-It crawls the program plus every configured multisig state account backwards
-through `getSignaturesForAddress`, decodes transactions with the same pipeline as the
+It crawls each program, its ProgramData account and every configured multisig
+state account backwards through `getSignaturesForAddress`, decodes transactions with the same pipeline as the
 live indexer, and pushes the records to Loki backdated to each transaction's
 block time. Backdated records appear at their historical position in the
 dashboard and never match the alert lookback window, so a backfill does not

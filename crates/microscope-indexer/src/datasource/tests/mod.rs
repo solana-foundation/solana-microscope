@@ -11,8 +11,9 @@ use tokio_util::sync::CancellationToken;
 use yellowstone_grpc_client::ReconnectionPolicy;
 
 use super::{
-    client, endpoints, move_stream, reconnect, record_disconnections, transaction_filters,
-    Endpoint, RecordingDatasource, DEFAULT_CHANNEL_BUFFER_SIZE, STREAM_TIMEOUT,
+    account_include_warning, client, endpoints, move_stream, reconnect, record_disconnections,
+    transaction_filters, Endpoint, RecordingDatasource, DEFAULT_CHANNEL_BUFFER_SIZE,
+    STREAM_TIMEOUT,
 };
 use crate::test_support::datasource::{
     disconnection, failover_due, StubDatasource, TrySendDatasource,
@@ -319,4 +320,20 @@ fn subscribes_to_every_monitored_address_in_one_filter() {
         addresses.map(|address| address.to_string())
     );
     assert!(filters["monitored"].account_required.is_empty());
+}
+
+/// Each program adds its ProgramData address, so five programs fill the
+/// reference cap and a sixth goes over it.
+#[test]
+fn warns_when_the_filter_exceeds_the_reference_account_cap() {
+    let programs = |count| {
+        crate::rpc_polling::monitored_addresses(
+            &(0..count).map(|_| Pubkey::new_unique()).collect::<Vec<_>>(),
+            &[],
+        )
+    };
+
+    assert_eq!(account_include_warning(&programs(5)), None);
+    let warning = account_include_warning(&programs(6)).expect("12 accounts exceed 10");
+    assert!(warning.contains("includes 12 accounts"), "{warning}");
 }

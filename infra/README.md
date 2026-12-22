@@ -127,11 +127,15 @@ scheduler interval. Terraform rejects a selected channel when its credential is
 empty, except in `grafana_cloud` mode, where delivery uses the hosted stack's
 contact points.
 
-Alert `name` must be a snake_cased instruction or event from the IDL, or a
-Squads action for a configured multisig version. A `multisig` rule covers
-every configured multisig; add a `vault_address` condition to narrow it to one.
-Terraform cannot check
-this; a wrong name applies cleanly and then fails the reconcile on the VM.
+Alert `name` must be a snake_cased instruction or event from the IDL, a
+Squads action for a configured multisig version, or for `kind =
+"program_upgrade"` one of `program_upgraded`, `upgrade_authority_changed`,
+`program_made_immutable` and `program_closed`. A `multisig` rule covers every
+configured multisig; add a `vault_address` condition to narrow it to one.
+Terraform checks the four `program_upgrade` names, and rejects a `failed`
+condition on `multisig` and `program_upgrade` alerts, which match successful
+activity only. It cannot check IDL or Squads names; a wrong one applies cleanly
+and then fails the reconcile on the VM.
 Check `bootstrap_log` when a revision does not apply.
 
 A Slack alert can tag someone: set `slack_mention` to a Slack user ID such as

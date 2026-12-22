@@ -1,11 +1,14 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use solana_pubkey::Pubkey;
 
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    pipeline_drained, startup_candidates, untried_endpoint, wait_with_recovery_disabled,
-    HistoryGapTracker,
+    pipeline_drained, programdata_cursor_fallbacks, startup_candidates, untried_endpoint,
+    wait_with_recovery_disabled, HistoryGapTracker,
 };
+use crate::loader;
 use crate::test_support::rpc_polling::snapshot;
 use crate::test_support::signature;
 
@@ -101,4 +104,17 @@ fn a_drained_channel_with_every_update_processed_commits_the_checkpoint() {
 #[test]
 fn a_queued_channel_holds_the_checkpoint() {
     assert!(!pipeline_drained(false, &snapshot(5, 5)));
+}
+
+#[test]
+fn each_programdata_cursor_falls_back_to_its_own_program() {
+    let programs = [Pubkey::new_unique(), Pubkey::new_unique()];
+
+    assert_eq!(
+        programdata_cursor_fallbacks(&programs),
+        BTreeMap::from(programs.map(|program| (
+            loader::programdata_address(&program).to_string(),
+            program.to_string(),
+        )))
+    );
 }

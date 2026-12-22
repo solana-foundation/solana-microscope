@@ -86,8 +86,18 @@ channels = []
 # severity = "info"
 # channels = ["telegram"]
 #
-# Multisig alerts already match successful activity only; a `failed` condition
-# on a multisig alert is rejected at startup.
+# An upgrade, upgrade-authority change, or close of a configured program.
+# Names: program_upgraded, upgrade_authority_changed, program_made_immutable,
+# program_closed.
+# [[alerts]]
+# kind = "program_upgrade"
+# name = "program_upgraded"
+# severity = "critical"
+# channels = ["telegram"]
+# label_fields = ["authority", "buffer"]
+#
+# Multisig and program_upgrade alerts already match successful activity only;
+# a `failed` condition on one is rejected at startup.
 #
 # Set credentials for every selected channel in .env. Match can be "all" or
 # "any". Operators: exists, contains, eq, ne, gt, gte, lt, and lte. Omit
